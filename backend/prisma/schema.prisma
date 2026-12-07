@@ -1,0 +1,112 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// IDs are strings: new rows get time-ordered UUIDv7s; rows migrated from
+/// MongoDB keep their original 24-char ObjectId hex so existing links still work.
+model User {
+  id           String   @id @default(uuid(7))
+  username     String
+  email        String   @unique
+  /// bcrypt hash; empty for Google-only accounts
+  password     String   @default("")
+  profilePhoto String   @default("") @map("profile_photo")
+  isGoogle     Boolean  @default(false) @map("is_google")
+  googleId     String?  @map("google_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  sentMessages     Message[]         @relation("SentMessages")
+  receivedMessages Message[]         @relation("ReceivedMessages")
+  reactions        MessageReaction[]
+  sentRequests     Friendship[]      @relation("SentRequests")
+  receivedRequests Friendship[]      @relation("ReceivedRequests")
+
+  @@map("users")
+}
+
+model Message {
+  id         String    @id @default(uuid(7))
+  senderId   String    @map("sender_id")
+  receiverId String    @map("receiver_id")
+  /// Text, or a base64 audio data URL when isAudio is true
+  content    String
+  isAudio    Boolean   @default(false) @map("is_audio")
+  /// Voice message length in seconds
+  duration   Float     @default(0)
+  read       Boolean   @default(false)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  editedAt   DateTime? @map("edited_at")
+  /// The message this one replies to (same conversation). Cleared if that message is deleted.
+  replyToId  String?   @map("reply_to_id")
+
+  sender    User              @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver  User              @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  replyTo   Message?          @relation("Replies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies   Message[]         @relation("Replies")
+  reactions MessageReaction[]
+
+  @@index([senderId, receiverId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([receiverId, senderId, read])
+  @@index([replyToId])
+  @@map("messages")
+}
+
+/// One emoji reaction per user per message; reacting again replaces it.
+model MessageReaction {
+  messageId String   @map("message_id")
+  userId    String   @map("user_id")
+  emoji     String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId])
+  @@map("message_reactions")
+}
+
+/// Logged-out JWTs (stored as SHA-256 hashes) until they would have expired anyway.
+model RevokedToken {
+  tokenHash String   @id @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("revoked_tokens")
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+
+  @@map("friendship_status")
+}
+
+/// A friend request (PENDING) or a friendship (ACCEPTED). Declining or cancelling deletes the row.
+/// userLowId/userHighId hold the two ids sorted, so a pair can only have one row whoever asked first.
+model Friendship {
+  id          String           @id @default(uuid(7))
+  requesterId String           @map("requester_id")
+  addresseeId String           @map("addressee_id")
+  userLowId   String           @map("user_low_id")
+  userHighId  String           @map("user_high_id")
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  respondedAt DateTime?        @map("responded_at")
+
+  requester User @relation("SentRequests", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("ReceivedRequests", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([userLowId, userHighId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
+  @@map("friendships")
+}

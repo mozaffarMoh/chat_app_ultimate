@@ -1,0 +1,14 @@
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+/* Painted before React mounts (see the inline script in index.html) to avoid a flash of the wrong theme. */
+body {
+  background: #0f1117;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+html[data-color-scheme="light"] body { background: #f4f5f9; }
+
+.Toastify__toast { font-family: inherit; }

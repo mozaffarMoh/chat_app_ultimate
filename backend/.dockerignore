@@ -1,0 +1,11 @@
+node_modules
+dist
+src/generated
+test
+scripts
+.env
+.env.*
+!.env.example
+.git
+*.log
+push.bat
