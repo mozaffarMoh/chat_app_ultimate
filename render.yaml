@@ -7,9 +7,9 @@ services:
     name: chatapp-api
     runtime: docker
     plan: free
-    rootDir: backend
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
+    # Paths are relative to the repository root.
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     healthCheckPath: /health
     autoDeploy: true
     buildFilter:
