@@ -39,6 +39,23 @@ cd backend && npm install && npm run dev:memory   # API on :8080 with a throwawa
 cd frontend && npm install && npm run dev         # http://localhost:3000/ChatApp/
 ```
 
+## Deploy to Render
+
+[`render.yaml`](render.yaml) deploys both apps: `chatapp-api` (Docker, from `backend/`) and `chatapp-web` (static site, from `frontend/`). The database is not included because Render's free PostgreSQL is deleted after 30 days; use a free [Neon](https://neon.tech) database instead.
+
+1. **Database:** create a Neon project and copy its connection string (`postgresql://...?sslmode=require`).
+2. **Render:** Dashboard → **New → Blueprint** → select this repository. Render asks for the values marked `sync: false`:
+   - `DATABASE_URL`: the Neon connection string
+   - `ORIGINS`: the web app URL, e.g. `https://chatapp-web.onrender.com`
+   - `VITE_API_URL`: the API URL, e.g. `https://chatapp-api.onrender.com`
+   - `GOOGLE_CLIENT_ID` / `VITE_GOOGLE_CLIENT_ID`: your Google OAuth client ID (leave empty to hide Google sign-in)
+
+   `JWT_SECRET` is generated automatically. Migrations run when the API starts.
+3. **Check the URLs:** if Render added a suffix to a service URL (because the name was taken), update `ORIGINS` on the API and `VITE_API_URL` on the web app, then redeploy the web app (the API URL is baked into its build).
+4. **Google sign-in:** add the web app URL to *Authorized JavaScript origins* in Google Cloud Console.
+
+Every push to `main` redeploys the app whose folder changed. On the free plan the API sleeps after 15 minutes without traffic; the first request afterwards takes about 30 seconds.
+
 ## Tests
 
 ```bash

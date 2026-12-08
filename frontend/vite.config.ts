@@ -3,7 +3,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { VitePWA } from "vite-plugin-pwa";
 
-const BASE = "/ChatApp/";
+// "/ChatApp/" for GitHub Pages and Docker; Render serves the site from the domain root (BASE_PATH=/).
+const BASE = process.env.BASE_PATH || "/ChatApp/";
 
 export default defineConfig({
   base: BASE,
